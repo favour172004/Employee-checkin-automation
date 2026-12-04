@@ -1,0 +1,5 @@
+{
+  "name": "@tailwindcss/oxide-wasm32-wasi",
+  "version": "4.3.2",
+  "description": "Local placeholder: the WASM fallback is unused on platforms with a native oxide build. Remove the override in package.json once the real package downloads."
+}
