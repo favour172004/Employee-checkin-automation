@@ -1,0 +1,420 @@
+{
+  "name": "Daily Check-in - Dispatch (4 PM)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 16 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Schedule 4 PM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "command": "C:/Users/FavourKemele/employee-checkin/.venv/Scripts/python.exe C:/Users/FavourKemele/employee-checkin/checkin_automation/prepare_dispatch.py --file \"C:/Users/FavourKemele/Downloads/UPDATED LIST.xlsx\" --out \"C:/Users/FavourKemele/employee-checkin/data/dispatch-latest.json\" --timezone Africa/Lagos --log-dir \"C:/Users/FavourKemele/employee-checkin/data/logs\""
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Prepare dispatch data",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "C:/Users/FavourKemele/employee-checkin/data/dispatch-latest.json",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Read dispatch file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "data",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Parse dispatch JSON",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1000000-0000-4000-8000-000000000005",
+              "leftValue": "={{ $json.data.employee_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Has employees?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://graph.microsoft.com/v1.0/me?$select=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftTeamsOAuth2Api",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000015",
+      "name": "Get sender ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const dispatch = $input.first().json.data;\nreturn (dispatch.employees || []).map((employee, index) => ({\n  json: { ...employee, employee_index: index }\n}));"
+      },
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Expand employees",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000008",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1080,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "create",
+        "chatType": "oneOnOne",
+        "members": {
+          "member": [
+            {
+              "userId": {
+                "__rl": true,
+                "mode": "id",
+                "value": "={{ $json.email }}"
+              },
+              "role": "owner"
+            }
+          ]
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000009",
+      "name": "Create 1:1 chat",
+      "type": "n8n-nodes-base.microsoftTeams",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "chatMessage",
+        "operation": "create",
+        "chatId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create 1:1 chat').item.json.id }}"
+        },
+        "contentType": "text",
+        "message": "={{ $('Loop Over Items').item.json.checkin_message }}",
+        "options": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000010",
+      "name": "Send check-in message",
+      "type": "n8n-nodes-base.microsoftTeams",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "command": "C:/Users/FavourKemele/employee-checkin/.venv/Scripts/python.exe C:/Users/FavourKemele/employee-checkin/checkin_automation/record_dispatch.py --index \"={{ $('Loop Over Items').item.json.employee_index }}\" --chat-id \"={{ $('Create 1:1 chat').item.json.id }}\" --message-id \"={{ $json.id }}\" --sender-id \"={{ $('Get sender ID').first().json.id }}\" --sent-at \"={{ $json.createdDateTime }}\" --dispatch-file \"C:/Users/FavourKemele/employee-checkin/data/dispatch-latest.json\" --data-dir \"C:/Users/FavourKemele/employee-checkin/data\" --log-dir \"C:/Users/FavourKemele/employee-checkin/data/logs\""
+      },
+      "id": "a1000000-0000-4000-8000-000000000011",
+      "name": "Record dispatch",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "command": "C:/Users/FavourKemele/employee-checkin/.venv/Scripts/python.exe C:/Users/FavourKemele/employee-checkin/checkin_automation/record_dispatch.py --status failed --error-code \"dispatch_failed\" --index \"={{ $('Loop Over Items').item.json.employee_index }}\" --dispatch-file \"C:/Users/FavourKemele/employee-checkin/data/dispatch-latest.json\" --data-dir \"C:/Users/FavourKemele/employee-checkin/data\" --log-dir \"C:/Users/FavourKemele/employee-checkin/data/logs\""
+      },
+      "id": "a1000000-0000-4000-8000-000000000012",
+      "name": "Record failure",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1000000-0000-4000-8000-000000000013",
+      "name": "Nothing to send",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        640,
+        120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1000000-0000-4000-8000-000000000014",
+      "name": "Dispatch complete",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule 4 PM": {
+      "main": [
+        [
+          {
+            "node": "Prepare dispatch data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare dispatch data": {
+      "main": [
+        [
+          {
+            "node": "Read dispatch file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read dispatch file": {
+      "main": [
+        [
+          {
+            "node": "Parse dispatch JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse dispatch JSON": {
+      "main": [
+        [
+          {
+            "node": "Has employees?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has employees?": {
+      "main": [
+        [
+          {
+            "node": "Get sender ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing to send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get sender ID": {
+      "main": [
+        [
+          {
+            "node": "Expand employees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand employees": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Dispatch complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create 1:1 chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create 1:1 chat": {
+      "main": [
+        [
+          {
+            "node": "Send check-in message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send check-in message": {
+      "main": [
+        [
+          {
+            "node": "Record dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record dispatch": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record failure": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lagos",
+    "saveManualExecutions": true
+  },
+  "versionId": "b1000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

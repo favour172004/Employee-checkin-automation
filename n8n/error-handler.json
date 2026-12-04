@@ -1,0 +1,134 @@
+{
+  "name": "Daily Check-in - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e1000000-0000-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const entry = $json || {};\nconst execution = entry.execution || {};\nconst workflow = entry.workflow || {};\nconst error = execution.error || {};\nreturn [{ json: {\n  workflow_name: workflow.name || 'unknown',\n  execution_id: String(execution.id || ''),\n  last_node: execution.lastNodeExecuted || '',\n  error_message: error.message || 'unknown error',\n  occurred_at: new Date().toISOString()\n}}];"
+      },
+      "id": "e1000000-0000-4000-8000-000000000002",
+      "name": "Sanitize error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "mode": "each",
+        "binaryPropertyName": "data",
+        "options": {
+          "format": true
+        }
+      },
+      "id": "e1000000-0000-4000-8000-000000000003",
+      "name": "Convert error to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=C:/Users/FavourKemele/employee-checkin/data/incoming/error-{{ $execution.id }}.json",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "e1000000-0000-4000-8000-000000000004",
+      "name": "Write error file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "command": "C:/Users/FavourKemele/employee-checkin/.venv/Scripts/python.exe C:/Users/FavourKemele/employee-checkin/checkin_automation/record_error.py --file \"C:/Users/FavourKemele/employee-checkin/data/incoming/error-{{ $execution.id }}.json\" --data-dir \"C:/Users/FavourKemele/employee-checkin/data\" --log-dir \"C:/Users/FavourKemele/employee-checkin/data/logs\" --delete-file"
+      },
+      "id": "e1000000-0000-4000-8000-000000000005",
+      "name": "Store error",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        560,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sanitize error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize error": {
+      "main": [
+        [
+          {
+            "node": "Convert error to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert error to file": {
+      "main": [
+        [
+          {
+            "node": "Write error file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write error file": {
+      "main": [
+        [
+          {
+            "node": "Store error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lagos",
+    "saveManualExecutions": true
+  },
+  "versionId": "e2000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

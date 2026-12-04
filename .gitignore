@@ -1,0 +1,21 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Employee data is private - never commit it
+staff.xlsx
+*.xlsx
+
+# Runtime data: replies, chat mapping, logs, temporary n8n files
+data/
+*.jsonl
+*.log
+
+# Local environment files and tokens
+.env
+.env.*
+*token-cache*

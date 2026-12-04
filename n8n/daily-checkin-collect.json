@@ -1,0 +1,328 @@
+{
+  "name": "Daily Check-in - Collect Replies",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 35 8,15-19 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "c1000000-0000-4000-8000-000000000001",
+      "name": "Schedule reply checks",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "command": "C:/Users/FavourKemele/employee-checkin/.venv/Scripts/python.exe C:/Users/FavourKemele/employee-checkin/checkin_automation/init_state.py --data-dir \"C:/Users/FavourKemele/employee-checkin/data\""
+      },
+      "id": "c1000000-0000-4000-8000-000000000002",
+      "name": "Ensure state files",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "C:/Users/FavourKemele/employee-checkin/data/chat-map.json",
+        "options": {}
+      },
+      "id": "c1000000-0000-4000-8000-000000000003",
+      "name": "Read chat map",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "data",
+        "options": {}
+      },
+      "id": "c1000000-0000-4000-8000-000000000004",
+      "name": "Parse chat map",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const map = $input.first().json.data || {};\nconst timezone = ($workflow.settings && $workflow.settings.timezone) || 'Africa/Lagos';\nconst now = $now.setZone(timezone);\nconst today = now.toFormat('yyyy-MM-dd');\n// Before today's 4 PM dispatch, also scan the most recent earlier batch, so\n// replies sent after last evening's final check are still collected.\nconst priorDates = [...new Set(\n  Object.values(map)\n    .map((value) => value && value.checkin_date)\n    .filter((date) => date && date < today)\n)].sort();\nconst wanted = new Set([today]);\nif (now.hour < 16 && priorDates.length) wanted.add(priorDates[priorDates.length - 1]);\nreturn Object.entries(map)\n  .filter(([, value]) => value && wanted.has(value.checkin_date))\n  .map(([chatId, value]) => ({\n    json: { chat_id: chatId, chat_id_encoded: encodeURIComponent(chatId), ...value }\n  }));"
+      },
+      "id": "c1000000-0000-4000-8000-000000000005",
+      "name": "Expand chats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "c1000000-0000-4000-8000-000000000006",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.microsoft.com/v1.0/chats/{{ $json.chat_id_encoded }}/messages?$top=50",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftTeamsOAuth2Api",
+        "options": {}
+      },
+      "id": "c1000000-0000-4000-8000-000000000007",
+      "name": "Get chat messages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        140
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const chat = $('Loop Over Items').item.json;\nconst payload = $json || {};\nconst messages = Array.isArray(payload.value) ? payload.value : [];\nconst replies = messages.filter((message) => {\n  if (!message || (message.messageType && message.messageType !== 'message')) return false;\n  const sender = message.from && message.from.user ? message.from.user.id : '';\n  if (!sender || sender === chat.sender_id) return false;\n  if (chat.sent_at && message.createdDateTime && message.createdDateTime < chat.sent_at) return false;\n  const body = message.body && message.body.content ? String(message.body.content) : '';\n  return body.trim().length > 0;\n}).map((message) => ({\n  chat_id: chat.chat_id,\n  message_id: message.id,\n  sender_id: message.from.user.id,\n  created_at: message.createdDateTime,\n  content: message.body.content,\n  content_type: message.body.contentType || 'text',\n  message_type: message.messageType || 'message'\n}));\nreturn [{ json: { chat_id: chat.chat_id, reply_count: replies.length, replies } }];"
+      },
+      "id": "c1000000-0000-4000-8000-000000000008",
+      "name": "Filter employee replies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "mode": "each",
+        "binaryPropertyName": "data",
+        "options": {
+          "format": true
+        }
+      },
+      "id": "c1000000-0000-4000-8000-000000000009",
+      "name": "Convert replies to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=C:/Users/FavourKemele/employee-checkin/data/incoming/replies-{{ $execution.id }}.json",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "c1000000-0000-4000-8000-000000000010",
+      "name": "Write replies file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "command": "C:/Users/FavourKemele/employee-checkin/.venv/Scripts/python.exe C:/Users/FavourKemele/employee-checkin/checkin_automation/record_response.py --file \"C:/Users/FavourKemele/employee-checkin/data/incoming/replies-{{ $execution.id }}.json\" --data-dir \"C:/Users/FavourKemele/employee-checkin/data\" --log-dir \"C:/Users/FavourKemele/employee-checkin/data/logs\" --delete-file"
+      },
+      "id": "c1000000-0000-4000-8000-000000000011",
+      "name": "Store replies",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1740,
+        140
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c1000000-0000-4000-8000-000000000012",
+      "name": "Collection complete",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -180
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule reply checks": {
+      "main": [
+        [
+          {
+            "node": "Ensure state files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure state files": {
+      "main": [
+        [
+          {
+            "node": "Read chat map",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read chat map": {
+      "main": [
+        [
+          {
+            "node": "Parse chat map",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse chat map": {
+      "main": [
+        [
+          {
+            "node": "Expand chats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand chats": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Collection complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get chat messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get chat messages": {
+      "main": [
+        [
+          {
+            "node": "Filter employee replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter employee replies": {
+      "main": [
+        [
+          {
+            "node": "Convert replies to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert replies to file": {
+      "main": [
+        [
+          {
+            "node": "Write replies file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write replies file": {
+      "main": [
+        [
+          {
+            "node": "Store replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store replies": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lagos",
+    "saveManualExecutions": true
+  },
+  "versionId": "c2000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
