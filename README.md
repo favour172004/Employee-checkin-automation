@@ -22,6 +22,27 @@ developed.
 
 ---
 
+## Dashboard (design preview)
+
+`dashboard/` is the web UI for the Work Intelligence platform: role-based
+overviews (Employee, Manager, PMO · COO), the daily check-in form, check-in
+responses, the weekly timesheet, and the four-stage approval queue. It runs on
+**synthetic data** (`dashboard/src/data/mock.ts`) and is not yet connected to
+the automation.
+
+```bash
+cd dashboard
+npm install
+npm run dev        # http://127.0.0.1:5173
+```
+
+Stack: Vite, React, TypeScript, Tailwind CSS v4, lucide icons. Charts are
+plain SVG components in `src/components/charts.tsx`. What still has to be
+connected (Teams bot, backend API, NVIDIA enrichment) is in
+[`docs/WIRING.md`](docs/WIRING.md).
+
+---
+
 ## Project files
 
 | Path | Purpose |

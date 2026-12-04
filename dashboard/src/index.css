@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Dark mode follows the OS unless the user picks a theme (html[data-theme]). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Monochrome chrome; hue is reserved for data (series-*) and status. */
+@theme {
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-warning: var(--warning);
+  --color-warning-ink: var(--warning-ink);
+  --color-critical: var(--critical);
+  --color-critical-ink: var(--critical-ink);
+  --color-info-ink: var(--info-ink);
+
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f7f7f6;
+  --surface: #ffffff;
+  --surface-2: #f4f4f2;
+  --surface-3: #ebebe8;
+  --line: rgb(11 11 11 / 0.08);
+  --line-strong: rgb(11 11 11 / 0.14);
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #7b7a75;
+  --primary: #0b0b0b;
+  --primary-ink: #ffffff;
+  /* dataviz palette slots 1–2, validated against #ffffff */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --grid: #ecebe6;
+  --good: #0ca30c;
+  --good-ink: #006300;
+  --warning: #fab219;
+  --warning-ink: #8a5a00;
+  --critical: #d03b3b;
+  --critical-ink: #b42828;
+  --info-ink: #1c5cab;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0b0b0b;
+    --surface: #141414;
+    --surface-2: #1c1c1b;
+    --surface-3: #272726;
+    --line: rgb(255 255 255 / 0.08);
+    --line-strong: rgb(255 255 255 / 0.14);
+    --ink: #f5f5f4;
+    --ink-2: #c3c2b7;
+    --muted: #8f8e88;
+    --primary: #f5f5f4;
+    --primary-ink: #0b0b0b;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --grid: #232322;
+    --good-ink: #3ec43e;
+    --warning-ink: #fab219;
+    --critical-ink: #ef7070;
+    --info-ink: #7db3f0;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0b0b;
+  --surface: #141414;
+  --surface-2: #1c1c1b;
+  --surface-3: #272726;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.14);
+  --ink: #f5f5f4;
+  --ink-2: #c3c2b7;
+  --muted: #8f8e88;
+  --primary: #f5f5f4;
+  --primary-ink: #0b0b0b;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --grid: #232322;
+  --good-ink: #3ec43e;
+  --warning-ink: #fab219;
+  --critical-ink: #ef7070;
+  --info-ink: #7db3f0;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  body {
+    @apply bg-bg text-ink font-sans text-[14.5px] leading-5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--series-1);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .tnum { font-variant-numeric: tabular-nums; }
+  .press { transition: transform 140ms var(--ease-out-strong), background-color 150ms ease, color 150ms ease; }
+  .press:active { transform: scale(0.97); }
+  .rise { animation: rise 260ms var(--ease-out-strong) both; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
