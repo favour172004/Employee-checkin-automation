@@ -11,7 +11,7 @@ staff.xlsx
 *.xlsx
 
 # Runtime data: replies, chat mapping, logs, temporary n8n files
-data/
+/data/
 *.jsonl
 *.log
 
